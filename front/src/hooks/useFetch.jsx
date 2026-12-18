@@ -1,34 +1,48 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState } from "react";
 
+// Shared in-memory cache so components asking for the same URL
+// (map, list, search bar...) trigger a single request.
+const cache = new Map();
+
+const load = (url) => {
+  if (!cache.has(url)) {
+    const request = fetch(url).then(async (response) => {
+      if (!response.ok) {
+        let message = `Request failed (${response.status})`;
+        try {
+          const body = await response.json();
+          message = body.detail || message;
+        } catch {
+          // body is not JSON: keep the generic message
+        }
+        throw new Error(message);
+      }
+      return response.json();
+    });
+    request.catch(() => cache.delete(url));
+    cache.set(url, request);
+  }
+  return cache.get(url);
+};
 
 export const useFetch = (url) => {
-    const [isLoading, setLoading] = useState(true)
-    const [data, setData] = useState(false)
-    const [error, setError] = useState(false)
+  const [state, setState] = useState({ data: null, isLoading: Boolean(url), error: null });
 
-    useEffect(() => {
+  useEffect(() => {
+    if (!url) return undefined;
+    let active = true;
 
-        async function fetchData() {
-            try {
-                let response = await fetch(url)
-                if (response.ok) {
-                    let data = await response.json()
-                    setData(data)
-                } else {
-                    const { errorMessage } = await response.json()
-                    setError(true)
-                    throw new Error(errorMessage)
-                }
-            } catch (error) {
-                setError(true)
-            } finally {
-                setLoading(false)
-            }
-        }
+    // Keep the previous data while loading to avoid layout jumps.
+    setState((previous) => ({ ...previous, isLoading: true, error: null }));
+    load(url).then(
+      (data) => active && setState({ data, isLoading: false, error: null }),
+      (error) => active && setState({ data: null, isLoading: false, error: error.message })
+    );
 
-        fetchData()
+    return () => {
+      active = false;
+    };
+  }, [url]);
 
-    }, [url])
-
-    return {isLoading, data, error}
-}
+  return state;
+};

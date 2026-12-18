@@ -1,13 +1,125 @@
+:root {
+  color-scheme: light;
+  --bg: #f6f6f8;
+  --surface: #ffffff;
+  --surface-2: #f1f1f4;
+  --border: #e4e4e9;
+  --text: #18181b;
+  --text-2: #5f5f6b;
+  --text-3: #8a8a96;
+  --accent: #2370cd;
+  --accent-soft: #e6f0fc;
+  --focus: #338ced;
+  --shadow: 0 1px 2px rgba(16, 16, 24, 0.04), 0 4px 16px rgba(16, 16, 24, 0.04);
+  --radius: 14px;
+  --radius-sm: 8px;
+  --metric-confirmed: #257de0;
+  --metric-deaths: #f47230;
+  /* sequential blue ramp, low -> high magnitude */
+  --seq-1: #b6d5f8;
+  --seq-2: #84b9f3;
+  --seq-3: #519ced;
+  --seq-4: #257de0;
+  --seq-5: #1b64be;
+  --seq-6: #0f4a96;
+  /* sequential orange -> deep red ramp for deaths, low -> high */
+  --seqd-1: #fde0cc;
+  --seqd-2: #fbb98f;
+  --seqd-3: #f68a50;
+  --seqd-4: #e0581f;
+  --seqd-5: #b23a10;
+  --seqd-6: #7a2408;
+  --no-data: #e4e4e9;
+  --font: "Inter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #0f0f12;
+    --surface: #18181b;
+    --surface-2: #222227;
+    --border: #2c2c33;
+    --text: #f4f4f5;
+    --text-2: #a8a8b3;
+    --text-3: #7a7a86;
+    --accent: #6aabf1;
+    --accent-soft: #16273d;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --metric-confirmed: #338ced;
+    --metric-deaths: #e76624;
+    /* on dark surfaces, higher magnitude reads brighter */
+    --seq-1: #0f4a96;
+    --seq-2: #1757ac;
+    --seq-3: #2370cd;
+    --seq-4: #338ced;
+    --seq-5: #6aabf1;
+    --seq-6: #9dc8f7;
+    /* deaths: brighter and more saturated as it gets worse, never pale */
+    --seqd-1: #4a1a08;
+    --seqd-2: #6d260c;
+    --seqd-3: #963412;
+    --seqd-4: #c4441a;
+    --seqd-5: #ea5a28;
+    --seqd-6: #ff7f50;
+    --no-data: #2c2c33;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-    sans-serif;
+  padding: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-code {
-  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
-    monospace;
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }

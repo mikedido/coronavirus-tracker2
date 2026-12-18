@@ -5,9 +5,9 @@ from starlette.middleware.cors import CORSMiddleware
 
 def get_application() -> FastAPI:
     app = FastAPI(
-        title="Title of the API",
-        description="",
-        version="1.0.0",
+        title="COVID-19 Tracker API",
+        description="COVID-19 data from the World Health Organization and Santé publique France.",
+        version="2.0.0",
     )
 
     app.add_middleware(

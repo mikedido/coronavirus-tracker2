@@ -1,74 +1,93 @@
-import pandas as pd
-from src.schemas.covid19 import CovidCategory, CountryMap
-from src.repositories.jhu import JHURepository
-from src.utils.country_code import get_country_code, get_country_name
+from fastapi import HTTPException, status
+
+from src.repositories.who import FREQUENCY_FORMATS, WHORepository
+from src.schemas.covid19 import (
+    CountryInformation,
+    CountrySummary,
+    CountryTimeseries,
+    GlobalSummary,
+    TimeseriesFrequency,
+    TimeseriesPoint,
+)
+
+
+def _not_found(country_code: str) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail=f"No WHO data for country code '{country_code}'",
+    )
 
 
 class Covid19Service:
-    def __init__(self, jhu_repository: JHURepository):
-        self.jhu_repository = jhu_repository
+    def __init__(self, repository: WHORepository):
+        self.repository = repository
 
-    def get_timeseries(self, country_code: str, frequency: str, data_year: str):
-        country_name = get_country_name(country_code)
+    def get_countries(self) -> list[CountrySummary]:
+        latest = self.repository.get_latest_by_country()
+        return [self._to_summary(row) for row in latest.to_dict(orient="records")]
 
-        confirmed_timeseries = self.jhu_repository.get_timeseries_by_country_code_and_category_and_frequency(
-            category=CovidCategory.CONFIRMED.value,
+    def get_country(self, country_code: str) -> CountrySummary:
+        latest = self.repository.get_latest_by_country()
+        match = latest[latest["country_code"] == country_code.upper()]
+        if match.empty:
+            raise _not_found(country_code)
+        return self._to_summary(match.iloc[0].to_dict())
+
+    def get_global(self) -> GlobalSummary:
+        latest = self.repository.get_latest_by_country()
+        return GlobalSummary(
+            date_reported=latest["date"].max().date(),
+            confirmed=int(latest["cumulative_cases"].sum()),
+            deaths=int(latest["cumulative_deaths"].sum()),
+            new_cases_28d=int(latest["new_cases_28d"].sum()),
+            new_deaths_28d=int(latest["new_deaths_28d"].sum()),
+            countries=len(latest),
+        )
+
+    def get_timeseries(
+        self, country_code: str, frequency: TimeseriesFrequency, year: str | None = None
+    ) -> CountryTimeseries:
+        df = self.repository.get_country_timeseries(country_code)
+        if df.empty:
+            raise _not_found(country_code)
+
+        country_name = str(df["country_name"].iloc[-1])
+        years = sorted(df["date"].dt.strftime("%Y").unique().tolist())
+        if year:
+            df = df[df["date"].dt.strftime("%Y") == year]
+
+        periods = df["date"].dt.strftime(FREQUENCY_FORMATS[frequency.value])
+        grouped = df.groupby(periods)[["new_cases", "new_deaths"]].sum()
+
+        return CountryTimeseries(
+            country_code=country_code.upper(),
             country_name=country_name,
-            data_year=data_year,
             frequency=frequency,
-        )
-        death_timeseries = self.jhu_repository.get_timeseries_by_country_code_and_category_and_frequency(
-            category=CovidCategory.DEATHS.value,
-            country_name=country_name,
-            data_year=data_year,
-            frequency=frequency,
-        )
-        recovered_timeseries = self.jhu_repository.get_timeseries_by_country_code_and_category_and_frequency(
-            category=CovidCategory.RECOVERED.value,
-            country_name=country_name,
-            data_year=data_year,
-            frequency=frequency,
+            year=year,
+            available_years=years,
+            data=[
+                TimeseriesPoint(period=period, new_cases=int(row.new_cases), new_deaths=int(row.new_deaths))
+                for period, row in grouped.iterrows()
+            ],
         )
 
-        frames = [confirmed_timeseries, death_timeseries, recovered_timeseries]
-        concated_frames = pd.concat(frames, keys=["confirmed", "deaths", "recovered"])
-
-        test = [v for _, v in concated_frames.to_dict(orient="index").items()]
-        result = []
-
-        for key, value in test[0].items():
-            result.append(
-                {
-                    frequency: key,
-                    "confirmed": value,
-                    "death": test[1][key],
-                    "recovered": test[2][key],
-                }
-            )
-
-        return {"country_name": country_name, "data": result}
-
-    def get_daily_reports_by_country_code(self, country_code: str):
-        """
-        Returns all the confirmed, deaths, recovered and active of all countries.
-        """
-        return self.jhu_repository.get_daily_report_by_country_code(
-            country_code=country_code
+    def get_country_information(self, country_code: str) -> CountryInformation:
+        country = self.get_country(country_code)
+        return CountryInformation(
+            country_code=country.country_code,
+            country_name=country.country_name,
+            population=self.repository.get_population(country_code),
         )
 
-    def get_daily_reports_global(self, daily_date: str = "03-09-2023"):
-        """
-        Returns global world confirmed, deaths, recovered and active.
-        """
-        data = self.jhu_repository.get_global_daily_report(date=daily_date)
-
-        return {
-            "country_region": "world",
-            "confirmed": int(data["confirmed"].sum()),
-            "deaths": int(data["deaths"].sum()),
-            "recovered": int(data["recovered"].sum()),
-            "active": int(data["active"].sum()),
-        }
-
-    def get_country_information(self, country_code: str):
-        return self.jhu_repository.get_country_info(country_code=country_code)
+    @staticmethod
+    def _to_summary(row: dict) -> CountrySummary:
+        return CountrySummary(
+            country_code=row["country_code"],
+            country_name=row["country_name"],
+            who_region=row["who_region"],
+            date_reported=row["date"].date(),
+            confirmed=int(row["cumulative_cases"]),
+            deaths=int(row["cumulative_deaths"]),
+            new_cases_28d=int(row["new_cases_28d"]),
+            new_deaths_28d=int(row["new_deaths_28d"]),
+        )
